@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <link rel="stylesheet" href="/stylesheets/output.css">
+    <link rel="icon" href="/images/logo.png" />
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin=""/>
+    
+    <style>
+        #map { height: 100%; width: 100%; }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <div class="flex flex-col md:flex-row h-screen">
+        <aside class="w-full md:w-1/3 lg:w-1/4 bg-white p-6 shadow-lg overflow-y-auto">
+            <h1 class="text-2xl font-bold text-red-600 mb-4">ResQNet Tracking</h1>
+            <div class="space-y-4">
+                <div>
+                    <h2 class="font-semibold text-gray-700">Status:</h2>
+                    <p id="emergency-status" class="text-xl font-bold text-blue-600 capitalize"><%= emergency.status %></p>
+                </div>
+                <div>
+                    <h2 class="font-semibold text-gray-700">Description:</h2>
+                    <p class="text-gray-600"><%= emergency.description %></p>
+                </div>
+                <div>
+                    <h2 class="font-semibold text-gray-700">AI Summary:</h2>
+                    <p class="text-gray-600 italic">"<%= emergency.aiSummary %>"</p>
+                </div>
+                <div>
+                    <h2 class="font-semibold text-gray-700">Reported At:</h2>
+                    <p class="text-gray-600"><%= new Date(emergency.createdAt).toLocaleString() %></p>
+                </div>
+            </div>
+        </aside>
+
+        <main class="w-full md:w-2/3 lg:w-3/4">
+            <div id="map"></div>
+        </main>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+        crossorigin=""></script>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const emergencyLocation = [<%= emergency.location.coordinates[1] %>, <%= emergency.location.coordinates[0] %>]; // [lat, lng]
+            const trackingToken = '<%= emergency.trackingToken %>';
+
+            // --- 1. Initialize Leaflet Map ---
+            const map = L.map('map').setView(emergencyLocation, 15);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+
+            // Marker for the emergency location
+            L.marker(emergencyLocation).addTo(map)
+                .bindPopup('<b>Emergency Location</b>')
+                .openPopup();
+
+            // Custom icon for the ambulance
+            const ambulanceIcon = L.icon({
+                iconUrl: '/images/ambulance-icon.png', // You'll need to add an ambulance icon to your public/images folder
+                iconSize: [40, 40]
+            });
+
+            // Marker for the ambulance, store it in a variable to update it later
+            const ambulanceMarker = L.marker(emergencyLocation, { icon: ambulanceIcon }).addTo(map)
+                .bindPopup('Ambulance');
+
+            // --- 2. Connect to Socket.IO ---
+            const socket = io();
+
+            // Join the room for this specific emergency
+            socket.emit('joinRoom', trackingToken);
+            console.log(`Socket joined room: ${trackingToken}`);
+
+            // Listen for location updates
+            socket.on('locationUpdate', (data) => {
+                console.log('Location update received:', data);
+
+                // Update the status text on the page
+                document.getElementById('emergency-status').textContent = data.status;
+
+                // Update the ambulance marker's position and move the map
+                if (data.ambulance && data.ambulance.location) {
+                    const newPosition = [data.ambulance.location.lat, data.ambulance.location.lng];
+                    ambulanceMarker.setLatLng(newPosition);
+                    map.panTo(newPosition);
+                }
+            });
+        });
+    </script>
+
+</body>
+</html>
