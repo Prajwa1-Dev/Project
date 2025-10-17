@@ -1,13 +1,40 @@
 const mongoose = require('mongoose');
 
 const AmbulanceSchema = new mongoose.Schema({
-  name: { type: String, required: true },
-  location: {
-    lat: { type: Number, default: 0 },
-    lng: { type: Number, default: 0 },
+  driverName: {
+    type: String,
+    required: true
   },
-  status: { type: String, default: "available" }, // available / busy / offline
-  assignedEmergency: { type: mongoose.Schema.Types.ObjectId, ref: 'Emergency' },
+  vehicleNumber: {
+    type: String,
+    required: true,
+    unique: true
+  },
+  status: {
+    type: String,
+    enum: ['Available', 'Assigned', 'Offline'],
+    default: 'Offline',
+    index: true
+  },
+  currentLocation: {
+    type: {
+      type: String,
+      enum: ['Point'],
+      required: true
+    },
+    coordinates: {
+      type: [Number], // [longitude, latitude]
+      required: true
+    }
+  },
+  assignedEmergency: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Emergency'
+  }
+}, {
+  timestamps: true
 });
+
+AmbulanceSchema.index({ currentLocation: '2dsphere' });
 
 module.exports = mongoose.model('Ambulance', AmbulanceSchema);

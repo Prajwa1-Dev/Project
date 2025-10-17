@@ -9,7 +9,7 @@
     <a href="#report-section" class="bg-red-600 text-white px-6 py-3 rounded-md font-medium hover:bg-red-700 transition">Report an Emergency</a>
   </div>
   <div class="md:w-1/2 flex justify-center">
-    <img src="/images/emergency-map.svg" alt="Emergency Response" class="w-80 md:w-96">
+    <img src="/images/emergency-map.jpeg" alt="Emergency Response" class="w-80 md:w-96">
   </div>
 </section>
 
@@ -25,18 +25,29 @@
       </div>
     <% } %>
     
-    <form action="/report" method="POST" enctype="multipart/form-data" class="space-y-5">
+    <form action="/emergency/report" method="POST" enctype="multipart/form-data" class="space-y-5">
       <div>
         <label for="description" class="block mb-1 text-gray-700 font-medium">Description</label>
         <textarea id="description" name="description" class="w-full border border-gray-300 rounded-md p-3 focus:ring-2 focus:ring-red-400" rows="4" placeholder="Describe the situation..." required><%= typeof formData !== 'undefined' ? formData.description : '' %></textarea>
       </div>
+
       <div>
         <label class="block mb-1 text-gray-700 font-medium">Location</label>
-        <button type="button" id="getLocationBtn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-md mb-2">Get My Current Location</button>
-        <p id="locationStatus" class="text-sm text-center text-gray-500">Click to auto-fill your coordinates.</p>
-        <input type="hidden" id="latitude" name="latitude" value="<%= typeof formData !== 'undefined' ? formData.latitude : '' %>">
-        <input type="hidden" id="longitude" name="longitude" value="<%= typeof formData !== 'undefined' ? formData.longitude : '' %>">
+        <div class="grid grid-cols-2 gap-4 mb-2">
+          <div>
+            <label for="latitude" class="text-sm font-medium text-gray-600">Latitude</label>
+            <input type="text" id="latitude" name="latitude" class="w-full border border-gray-300 rounded-md p-2 focus:ring-2 focus:ring-red-400" placeholder="e.g., 16.43" required value="<%= typeof formData !== 'undefined' ? formData.latitude : '' %>">
+          </div>
+          <div>
+            <label for="longitude" class="text-sm font-medium text-gray-600">Longitude</label>
+            <input type="text" id="longitude" name="longitude" class="w-full border border-gray-300 rounded-md p-2 focus:ring-2 focus:ring-red-400" placeholder="e.g., 74.59" required value="<%= typeof formData !== 'undefined' ? formData.longitude : '' %>">
+          </div>
+        </div>
+        <button type="button" id="getLocationBtn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-md">
+          Attempt to Get My Location
+        </button>
       </div>
+      
       <div>
         <label for="guestContact" class="block mb-1 text-gray-700 font-medium">Your Contact (Phone/Email)</label>
         <input type="text" id="guestContact" name="guestContact" class="w-full border border-gray-300 rounded-md p-3 focus:ring-2 focus:ring-red-400" placeholder="Required for tracking updates" required value="<%= typeof formData !== 'undefined' ? formData.guestContact : '' %>">
@@ -51,32 +62,31 @@
 </section>
 
 <script>
-  document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', () => {
     const getLocationBtn = document.getElementById('getLocationBtn');
     const latInput = document.getElementById('latitude');
     const lonInput = document.getElementById('longitude');
-    const statusEl = document.getElementById('locationStatus');
-
+    
     if (getLocationBtn) {
-      getLocationBtn.addEventListener('click', () => {
-        if (!navigator.geolocation) {
-          statusEl.textContent = 'Geolocation is not supported by your browser.';
-          return;
-        }
-        statusEl.textContent = 'Acquiring location...';
-        navigator.geolocation.getCurrentPosition(
-          (position) => {
-            latInput.value = position.coords.latitude;
-            lonInput.value = position.coords.longitude;
-            statusEl.textContent = `✅ Location Acquired!`;
-            getLocationBtn.style.backgroundColor = '#28a745';
-            getLocationBtn.textContent = 'Location Acquired!';
-          },
-          () => {
-            statusEl.textContent = 'Unable to retrieve location. Please grant permission.';
-          }
-        );
-      });
+        getLocationBtn.addEventListener('click', () => {
+            if (!navigator.geolocation) {
+                alert('Geolocation is not supported by your browser.');
+                return;
+            }
+            getLocationBtn.textContent = 'Acquiring...';
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    latInput.value = position.coords.latitude;
+                    lonInput.value = position.coords.longitude;
+                    getLocationBtn.style.backgroundColor = '#28a745';
+                    getLocationBtn.textContent = 'Location Acquired!';
+                },
+                () => {
+                    alert('Unable to retrieve location. Please grant permission and ensure you have a stable network connection.');
+                    getLocationBtn.textContent = 'Get My Current Location';
+                }
+            );
+        });
     }
-  });
+    });
 </script>

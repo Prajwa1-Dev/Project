@@ -1,0 +1,78 @@
+<div class="container mx-auto p-4 md:p-8">
+    <h1 class="text-3xl font-bold text-gray-800 mb-2">Ambulance Dashboard</h1>
+    <h2 class="text-xl font-semibold text-blue-600 mb-6">Vehicle: <%= ambulance.vehicleNumber %></h2>
+
+    <% if (ambulance.assignedEmergency) { %>
+        <div class="bg-white p-6 rounded-lg shadow-md">
+            <h3 class="text-2xl font-semibold text-green-600 mb-4 border-b pb-2">Active Mission</h3>
+            <div class="space-y-2">
+                <p><strong>Status:</strong> <span class="font-bold text-red-500">ASSIGNED</span></p>
+                <p><strong>Description:</strong> <%= ambulance.assignedEmergency.description %></p>
+                <p><strong>Location:</strong> <%= ambulance.assignedEmergency.location.coordinates.join(', ') %></p>
+                <p><strong>Contact:</strong> <%= ambulance.assignedEmergency.guestContact %></p>
+            </div>
+            <div class="mt-6">
+                <button id="startBroadcastBtn" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-4 rounded-lg">
+                    Start Broadcasting Location
+                </button>
+                <p id="broadcastStatus" class="text-center text-sm text-gray-500 mt-2"></p>
+            </div>
+        </div>
+    <% } else { %>
+        <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4 rounded-md shadow" role="alert">
+            <p class="font-bold">Status: Available</p>
+            <p>No active mission. Awaiting dispatch.</p>
+        </div>
+    <% } %>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const startBtn = document.getElementById('startBroadcastBtn');
+        const statusEl = document.getElementById('broadcastStatus');
+        
+        // Only run the script if there is an active mission
+        if (startBtn) {
+            const socket = io();
+            // The Room ID is the emergency's unique tracking token
+            const roomId = '<%= ambulance.assignedEmergency ? ambulance.assignedEmergency.trackingToken : "" %>';
+
+            startBtn.addEventListener('click', () => {
+                statusEl.textContent = 'Starting location broadcast...';
+                startBtn.disabled = true;
+                startBtn.style.backgroundColor = '#a0aec0'; // Gray out the button
+
+                if (!navigator.geolocation) {
+                    statusEl.textContent = 'Geolocation is not supported.';
+                    return;
+                }
+
+                // Continuously watch for position changes
+                navigator.geolocation.watchPosition(
+                    (position) => {
+                        const { latitude, longitude } = position.coords;
+                        statusEl.textContent = `Broadcasting... (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`;
+
+                        const locationData = {
+                            roomId: roomId,
+                            ambulanceId: '<%= ambulance._id %>',
+                            location: {
+                                lat: latitude,
+                                lng: longitude
+                            }
+                            // We can add other data like speed, heading etc. later
+                        };
+                        
+                        // Emit the location data to the server
+                        socket.emit('ambulanceLocation', locationData);
+                    },
+                    () => {
+                        statusEl.textContent = 'Error: Could not get location. Please enable GPS.';
+                    },
+                    { enableHighAccuracy: true, maximumAge: 0 }
+                );
+            });
+        }
+    });
+</script>

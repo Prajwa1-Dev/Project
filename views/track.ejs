@@ -1,106 +1,140 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><%= title %></title>
-    <link rel="stylesheet" href="/stylesheets/output.css">
-    <link rel="icon" href="/images/logo.png" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emergency Live Tracker</title>
 
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
-        crossorigin=""/>
-    
-    <style>
-        #map { height: 100%; width: 100%; }
-    </style>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-sA+z1C3pA0bZ6kQF8g7Q2rG6CkM8Qzt3oPG8jH3y5tw="
+    crossorigin=""
+  />
+
+  <style>
+    #map {
+      height: 100vh;
+      width: 100%;
+    }
+  </style>
 </head>
-<body class="bg-gray-100">
+<body class="bg-gray-100 flex flex-col items-center justify-center">
 
-    <div class="flex flex-col md:flex-row h-screen">
-        <aside class="w-full md:w-1/3 lg:w-1/4 bg-white p-6 shadow-lg overflow-y-auto">
-            <h1 class="text-2xl font-bold text-red-600 mb-4">ResQNet Tracking</h1>
-            <div class="space-y-4">
-                <div>
-                    <h2 class="font-semibold text-gray-700">Status:</h2>
-                    <p id="emergency-status" class="text-xl font-bold text-blue-600 capitalize"><%= emergency.status %></p>
-                </div>
-                <div>
-                    <h2 class="font-semibold text-gray-700">Description:</h2>
-                    <p class="text-gray-600"><%= emergency.description %></p>
-                </div>
-                <div>
-                    <h2 class="font-semibold text-gray-700">AI Summary:</h2>
-                    <p class="text-gray-600 italic">"<%= emergency.aiSummary %>"</p>
-                </div>
-                <div>
-                    <h2 class="font-semibold text-gray-700">Reported At:</h2>
-                    <p class="text-gray-600"><%= new Date(emergency.createdAt).toLocaleString() %></p>
-                </div>
-            </div>
-        </aside>
+  <!-- Header -->
+  <header class="fixed top-0 w-full bg-white shadow-md z-50 p-4 flex items-center justify-between">
+    <h1 class="text-xl font-semibold text-gray-800 flex items-center gap-2">
+      🚑 Emergency Tracker
+    </h1>
+    <span id="status" class="text-sm text-gray-600 italic">Connecting...</span>
+  </header>
 
-        <main class="w-full md:w-2/3 lg:w-3/4">
-            <div id="map"></div>
-        </main>
+  <!-- Map Container -->
+  <div id="map" class="mt-16 rounded-2xl shadow-lg overflow-hidden w-full"></div>
+
+  <!-- Legend Card -->
+  <div class="fixed bottom-4 left-4 bg-white shadow-lg rounded-xl p-4 text-sm text-gray-800">
+    <p class="font-semibold mb-2">Legend</p>
+    <div class="flex items-center gap-2 mb-1">
+      <span class="w-3 h-3 bg-red-500 rounded-full"></span> Ambulance
     </div>
+    <div class="flex items-center gap-2 mb-1">
+      <span class="w-3 h-3 bg-blue-500 rounded-full"></span> Hospital
+    </div>
+    <div class="flex items-center gap-2">
+      <span class="w-3 h-3 bg-green-500 rounded-full"></span> You
+    </div>
+  </div>
 
-    <script src="/socket.io/socket.io.js"></script>
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-o9N1jJ2G7pL7h45vK7mA8hMb9aWvJp5C7v+eB9wY3lY="
+    crossorigin=""
+  ></script>
 
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
-        crossorigin=""></script>
+  <!-- Socket.io -->
+  <script src="/socket.io/socket.io.js"></script>
 
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const emergencyLocation = [<%= emergency.location.coordinates[1] %>, <%= emergency.location.coordinates[0] %>]; // [lat, lng]
-            const trackingToken = '<%= emergency.trackingToken %>';
+  <script>
+    const map = L.map("map").setView([12.9716, 77.5946], 13);
 
-            // --- 1. Initialize Leaflet Map ---
-            const map = L.map('map').setView(emergencyLocation, 15);
+    // Tile layer
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; OpenStreetMap contributors',
+    }).addTo(map);
 
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            }).addTo(map);
+    // Custom Icons
+    const ambulanceIcon = L.icon({
+      iconUrl: "https://cdn-icons-png.flaticon.com/512/2966/2966486.png",
+      iconSize: [38, 38],
+    });
 
-            // Marker for the emergency location
-            L.marker(emergencyLocation).addTo(map)
-                .bindPopup('<b>Emergency Location</b>')
-                .openPopup();
+    const hospitalIcon = L.icon({
+      iconUrl: "https://cdn-icons-png.flaticon.com/512/1048/1048311.png",
+      iconSize: [35, 35],
+    });
 
-            // Custom icon for the ambulance
-            const ambulanceIcon = L.icon({
-                iconUrl: '/images/ambulance-icon.png', // You'll need to add an ambulance icon to your public/images folder
-                iconSize: [40, 40]
-            });
+    const userIcon = L.icon({
+      iconUrl: "https://cdn-icons-png.flaticon.com/512/1077/1077012.png",
+      iconSize: [35, 35],
+    });
 
-            // Marker for the ambulance, store it in a variable to update it later
-            const ambulanceMarker = L.marker(emergencyLocation, { icon: ambulanceIcon }).addTo(map)
-                .bindPopup('Ambulance');
+    // User location
+    let userMarker;
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition((pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        userMarker = L.marker([lat, lng], { icon: userIcon }).addTo(map);
+        userMarker.bindPopup("You are here");
+        map.setView([lat, lng], 14);
+      });
+    }
 
-            // --- 2. Connect to Socket.IO ---
-            const socket = io();
+    // Socket.io setup
+    const socket = io();
+    const statusEl = document.getElementById("status");
+    const ambulanceMarkers = {};
 
-            // Join the room for this specific emergency
-            socket.emit('joinRoom', trackingToken);
-            console.log(`Socket joined room: ${trackingToken}`);
+    socket.on("connect", () => {
+      statusEl.textContent = "✅ Live connected";
+      statusEl.classList.remove("text-gray-600");
+      statusEl.classList.add("text-green-600");
+    });
 
-            // Listen for location updates
-            socket.on('locationUpdate', (data) => {
-                console.log('Location update received:', data);
+    socket.on("disconnect", () => {
+      statusEl.textContent = "🔴 Disconnected";
+      statusEl.classList.remove("text-green-600");
+      statusEl.classList.add("text-red-600");
+    });
 
-                // Update the status text on the page
-                document.getElementById('emergency-status').textContent = data.status;
+    // Ambulance locations update
+    socket.on("ambulanceLocation", (data) => {
+      // data = { id, lat, lng }
+      if (ambulanceMarkers[data.id]) {
+        ambulanceMarkers[data.id].setLatLng([data.lat, data.lng]);
+      } else {
+        const marker = L.marker([data.lat, data.lng], { icon: ambulanceIcon }).addTo(map);
+        marker.bindPopup("🚑 Ambulance #" + data.id);
+        ambulanceMarkers[data.id] = marker;
+      }
+    });
 
-                // Update the ambulance marker's position and move the map
-                if (data.ambulance && data.ambulance.location) {
-                    const newPosition = [data.ambulance.location.lat, data.ambulance.location.lng];
-                    ambulanceMarker.setLatLng(newPosition);
-                    map.panTo(newPosition);
-                }
-            });
+    // Load hospital markers from backend
+    fetch("/api/hospitals")
+      .then((res) => res.json())
+      .then((hospitals) => {
+        hospitals.forEach((h) => {
+          const marker = L.marker([h.lat, h.lng], { icon: hospitalIcon }).addTo(map);
+          marker.bindPopup(`<b>${h.name}</b><br>${h.address}`);
         });
-    </script>
-
+      })
+      .catch((err) => console.error("Error loading hospitals:", err));
+  </script>
 </body>
 </html>
